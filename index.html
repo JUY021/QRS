@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학과 키오스크</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* 커스텀 스크롤바 디자인 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-100 h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm px-8 py-5 flex justify-between items-center z-10 shrink-0">
+        <div class="flex items-center space-x-4 cursor-pointer" onclick="navigateTo('dashboard')">
+            <div class="bg-blue-600 p-2 rounded-lg">
+                <i data-lucide="school" class="text-white w-8 h-8"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">컴퓨터공학과</h1>
+                <p class="text-slate-500 text-sm font-medium">Department of Computer Science</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <p id="clock-time" class="text-3xl font-bold text-slate-800 tabular-nums">00:00</p>
+            <p id="clock-date" class="text-slate-500 font-medium">1월 1일 월요일</p>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="main-content" class="flex-1 overflow-hidden max-w-7xl mx-auto w-full h-full relative flex flex-col">
+        <!-- Content will be injected here by JavaScript -->
+    </main>
+
+    <!-- Footer -->
+    <footer
+        class="bg-white border-t border-slate-200 px-8 py-4 flex justify-between items-center text-slate-400 text-sm shrink-0">
+        <div class="flex items-center space-x-2">
+            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+            <span>시스템 정상 작동 중</span>
+        </div>
+        <div>
+            문의사항: 학과사무실 (02-1234-5678)
+        </div>
+    </footer>
+
+    <!-- Modal Container -->
+    <div id="modal-backdrop"
+        class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"
+        onclick="closeModal()">
+        <div id="modal-content" class="bg-white rounded-3xl p-10 max-w-2xl w-full shadow-2xl relative"
+            onclick="event.stopPropagation()">
+            <!-- Modal inner content injected by JS -->
+        </div>
+    </div>
+
+    <script>
+        // --- Data (Extended for scrolling test) ---
+        const PROFESSORS = [
+            { id: 1, name: "김철수 교수", position: "학과장", status: "in_office", location: "공학관 301호", email: "chulsu@univ.ac.kr", major: "인공지능", nextClass: "14:00 - 자료구조" },
+            { id: 2, name: "이영희 교수", position: "정교수", status: "class", location: "공학관 305호", email: "younghee@univ.ac.kr", major: "소프트웨어 공학", nextClass: "현재 강의 중 (402호)" },
+            { id: 3, name: "박민수 교수", position: "부교수", status: "away", location: "공학관 310호", email: "minsu@univ.ac.kr", major: "데이터베이스", nextClass: "15:30 - DB개론" },
+            { id: 4, name: "최지혜 교수", position: "조교수", status: "in_office", location: "산학협력관 502호", email: "jihye@univ.ac.kr", major: "컴퓨터네트워크", nextClass: "내일 10:00" },
+            { id: 5, name: "정현우 교수", position: "겸임교수", status: "away", location: "공학관 302호", email: "hyunwoo@univ.ac.kr", major: "웹 프로그래밍", nextClass: "오늘 휴강" },
+            { id: 6, name: "강민호 교수", position: "초빙교수", status: "in_office", location: "공학관 303호", email: "kang@univ.ac.kr", major: "정보보안", nextClass: "16:00 - 보안개론" },
+            { id: 7, name: "송지은 교수", position: "조교수", status: "away", location: "공학관 307호", email: "song@univ.ac.kr", major: "임베디드", nextClass: "내일 13:00" },
+            { id: 8, name: "이준호 교수", position: "명예교수", status: "away", location: "연구동 101호", email: "lee@univ.ac.kr", major: "알고리즘", nextClass: "강의 없음" },
+            { id: 9, name: "한소희 교수", position: "객원교수", status: "class", location: "공학관 308호", email: "han@univ.ac.kr", major: "블록체인", nextClass: "현재 강의 중 (304호)" },
+            { id: 10, name: "오대수 교수", position: "정교수", status: "in_office", location: "공학관 309호", email: "oh@univ.ac.kr", major: "운영체제", nextClass: "17:00 - OS특론" },
+        ];
+
+        const SURVEYS = [
+            { id: 1, title: "2024학년도 1학기 강의 만족도 조사", deadline: "2024.06.20 까지", link: "https://example.com/survey1" },
+            { id: 2, title: "학과 MT 장소 투표", deadline: "2024.05.15 까지", link: "https://example.com/vote2" },
+            { id: 3, title: "졸업 작품 전시회 참가 신청", deadline: "2024.09.01 까지", link: "https://example.com/apply3" },
+            { id: 4, title: "신입생 환영회 참여 조사", deadline: "2024.03.10 까지", link: "https://example.com/survey4" },
+            { id: 5, title: "프로그래밍 경진대회 신청", deadline: "2024.05.01 까지", link: "https://example.com/contest" },
+            { id: 6, title: "취업 진로 설문조사", deadline: "2024.11.30 까지", link: "https://example.com/job" },
+            { id: 7, title: "사물함 사용 신청", deadline: "2024.03.05 까지", link: "https://example.com/locker" },
+            { id: 8, title: "전공 서적 공동 구매 조사", deadline: "2024.03.02 까지", link: "https://example.com/book" },
+        ];
+
+        const FACILITIES = [
+            { id: 1, name: "3D 프린터실 (401호)", type: "장비", link: "https://example.com/book/3d" },
+            { id: 2, name: "스터디룸 A (도서관 2층)", type: "공간", link: "https://example.com/book/studyA" },
+            { id: 3, name: "세미나실 (공학관 1층)", type: "공간", link: "https://example.com/book/seminar" },
+            { id: 4, name: "VR 실습실 (505호)", type: "장비", link: "https://example.com/book/vr" },
+            { id: 5, name: "맥북 실습실 (404호)", type: "공간", link: "https://example.com/book/mac" },
+            { id: 6, name: "동아리방 (학생회관)", type: "공간", link: "https://example.com/book/club" },
+            { id: 7, name: "대강당 (본관)", type: "공간", link: "https://example.com/book/hall" },
+            { id: 8, name: "촬영 스튜디오 (미디어관)", type: "공간", link: "https://example.com/book/studio" },
+        ];
+
+        // --- Utils ---
+        function getQRUrl(data) {
+            return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data)}`;
+        }
+
+        function getStatusBadge(status) {
+            const styles = {
+                in_office: "bg-green-100 text-green-800 border-green-200",
+                class: "bg-red-100 text-red-800 border-red-200",
+                away: "bg-gray-100 text-gray-800 border-gray-200",
+            };
+            const labels = {
+                in_office: "연구실 재실",
+                class: "수업 중",
+                away: "부재중",
+            };
+            return `<span class="px-3 py-1 rounded-full text-sm font-bold border ${styles[status]}">${labels[status]}</span>`;
+        }
+
+        // --- Clock ---
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+            const dateStr = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+
+            document.getElementById('clock-time').textContent = timeStr;
+            document.getElementById('clock-date').textContent = dateStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- Navigation & Rendering ---
+        let currentView = 'dashboard';
+
+        function navigateTo(view) {
+            currentView = view;
+            render();
+        }
+
+        function render() {
+            const main = document.getElementById('main-content');
+            main.innerHTML = ''; // Clear content
+
+            if (currentView === 'dashboard') {
+                // Dashboard: w-full h-full p-8 overflow-y-auto (Allows scrolling if buttons overflow)
+                // 세로 화면에 최적화: 버튼들이 세로로 나열되도록 grid-cols-1 기본값 유지
+                main.innerHTML = `
+                    <div class="w-full h-full p-8 overflow-y-auto">
+                        <div class="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-3 gap-8 min-h-full content-center">
+                            <!-- 교수님 찾기 -->
+                            <button onclick="navigateTo('professors')" class="group relative bg-white rounded-3xl p-8 shadow-lg hover:shadow-2xl transition-all duration-300 border border-slate-100 hover:-translate-y-2 focus:outline-none focus:ring-4 focus:ring-blue-500 flex flex-col items-center justify-center h-80 w-full shrink-0">
+                                <div class="bg-blue-50 p-6 rounded-full mb-6 group-hover:bg-blue-100 transition-colors">
+                                    <i data-lucide="users" class="text-blue-600 w-16 h-16"></i>
+                                </div>
+                                <h2 class="text-3xl font-bold text-slate-800 mb-2">교수님 찾기</h2>
+                                <p class="text-slate-500 text-lg">재실 확인 및 호출</p>
+                            </button>
+
+                            <!-- 설문 및 투표 -->
+                            <button onclick="navigateTo('surveys')" class="group relative bg-white rounded-3xl p-8 shadow-lg hover:shadow-2xl transition-all duration-300 border border-slate-100 hover:-translate-y-2 focus:outline-none focus:ring-4 focus:ring-purple-500 flex flex-col items-center justify-center h-80 w-full shrink-0">
+                                <div class="bg-purple-50 p-6 rounded-full mb-6 group-hover:bg-purple-100 transition-colors">
+                                    <i data-lucide="clipboard-list" class="text-purple-600 w-16 h-16"></i>
+                                </div>
+                                <h2 class="text-3xl font-bold text-slate-800 mb-2">설문 및 투표</h2>
+                                <p class="text-slate-500 text-lg">학과 행사 및 의견 수렴</p>
+                            </button>
+
+                            <!-- 시설 예약 -->
+                            <button onclick="navigateTo('facilities')" class="group relative bg-white rounded-3xl p-8 shadow-lg hover:shadow-2xl transition-all duration-300 border border-slate-100 hover:-translate-y-2 focus:outline-none focus:ring-4 focus:ring-green-500 flex flex-col items-center justify-center h-80 w-full shrink-0">
+                                <div class="bg-green-50 p-6 rounded-full mb-6 group-hover:bg-green-100 transition-colors">
+                                    <i data-lucide="calendar-check" class="text-green-600 w-16 h-16"></i>
+                                </div>
+                                <h2 class="text-3xl font-bold text-slate-800 mb-2">시설 예약</h2>
+                                <p class="text-slate-500 text-lg">스터디룸 및 장비 대여</p>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'professors') {
+                const listHtml = PROFESSORS.map(prof => `
+                    <div onclick="showProfModal(${prof.id})" class="bg-white rounded-2xl p-6 shadow-md border border-slate-100 hover:shadow-xl hover:border-blue-200 transition-all cursor-pointer flex items-center justify-between group focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0 h-32" tabindex="0">
+                        <div class="flex items-center space-x-6">
+                            <div class="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold text-white shadow-inner ${prof.status === 'in_office' ? 'bg-blue-500' : 'bg-slate-300'}">
+                                ${prof.name.slice(0, 1)}
+                            </div>
+                            <div>
+                                <div class="flex items-center space-x-3 mb-1">
+                                    <h3 class="text-2xl font-bold text-slate-800">${prof.name}</h3>
+                                    <span class="text-slate-500 text-lg">${prof.position}</span>
+                                </div>
+                                <div class="text-slate-600 mb-2 flex items-center">
+                                    <i data-lucide="map-pin" class="w-4 h-4 mr-1"></i> ${prof.location}
+                                </div>
+                                ${getStatusBadge(prof.status)}
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-8 h-8 text-slate-300 group-hover:text-blue-500 transition-colors"></i>
+                    </div>
+                `).join('');
+
+                main.innerHTML = `
+                    <div class="w-full h-full p-8 flex flex-col">
+                        <div class="flex items-center mb-8 shrink-0">
+                            <button onclick="navigateTo('dashboard')" class="bg-white p-3 rounded-full shadow hover:bg-slate-50 mr-4 focus:ring-2 focus:ring-blue-500">
+                                <i data-lucide="arrow-left" class="w-8 h-8"></i>
+                            </button>
+                            <h2 class="text-4xl font-bold text-slate-800">교수님 현황판</h2>
+                        </div>
+                        <div class="flex-1 overflow-y-auto min-h-0 pr-2 pb-4">
+                            <div class="grid grid-cols-1 gap-4"> <!-- 세로 화면이므로 1열로 변경 -->
+                                ${listHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'surveys') {
+                // 수정된 설문 탭: 시설 예약과 동일한 가로형 카드 리스트
+                const listHtml = SURVEYS.map(survey => `
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center justify-between shrink-0 h-36">
+                        <div class="flex flex-col justify-center space-y-2">
+                            <div>
+                                <span class="inline-block px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-bold">진행중</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-slate-800 leading-tight">${survey.title}</h3>
+                            <p class="text-slate-500 flex items-center text-lg">
+                                <i data-lucide="clock" class="w-5 h-5 mr-2"></i> ${survey.deadline}
+                            </p>
+                        </div>
+                        <div class="flex items-center space-x-6 bg-slate-50 px-6 py-3 rounded-xl shrink-0">
+                            <div class="text-right hidden sm:block"> <!-- 작은 화면에선 텍스트 숨김 -->
+                                <p class="text-xs text-slate-400 font-bold mb-1">PARTICIPATE</p>
+                                <p class="text-sm text-slate-600">스캔하여 참여</p>
+                            </div>
+                            <img src="${getQRUrl(survey.link)}" alt="Survey QR" class="w-20 h-20 mix-blend-multiply">
+                        </div>
+                    </div>
+                `).join('');
+
+                main.innerHTML = `
+                    <div class="w-full h-full p-8 flex flex-col">
+                        <div class="flex items-center mb-8 shrink-0">
+                            <button onclick="navigateTo('dashboard')" class="bg-white p-3 rounded-full shadow hover:bg-slate-50 mr-4 focus:ring-2 focus:ring-purple-500">
+                                <i data-lucide="arrow-left" class="w-8 h-8"></i>
+                            </button>
+                            <h2 class="text-4xl font-bold text-slate-800">설문조사 및 투표</h2>
+                        </div>
+                        <div class="flex-1 overflow-y-auto min-h-0 pr-2 pb-4">
+                            <div class="flex flex-col gap-4">
+                                ${listHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'facilities') {
+                const listHtml = FACILITIES.map(fac => `
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center justify-between shrink-0 h-36">
+                        <div class="flex items-center space-x-6">
+                            <div class="p-4 rounded-2xl ${fac.type === '공간' ? 'bg-orange-100 text-orange-600' : 'bg-cyan-100 text-cyan-600'}">
+                                ${fac.type === '공간' ? '<i data-lucide="school" class="w-8 h-8"></i>' : '<i data-lucide="monitor" class="w-8 h-8"></i>'}
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-slate-800">${fac.name}</h3>
+                                <p class="text-slate-500 text-lg">${fac.type} 예약</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-6 bg-slate-50 px-6 py-3 rounded-xl">
+                            <div class="text-right hidden sm:block">
+                                <p class="text-xs text-slate-400 font-bold mb-1">RESERVATION QR</p>
+                                <p class="text-sm text-slate-600">스마트폰 스캔</p>
+                            </div>
+                            <img src="${getQRUrl(fac.link)}" alt="Booking QR" class="w-20 h-20">
+                        </div>
+                    </div>
+                `).join('');
+
+                main.innerHTML = `
+                    <div class="w-full h-full p-8 flex flex-col">
+                        <div class="flex items-center mb-8 shrink-0">
+                            <button onclick="navigateTo('dashboard')" class="bg-white p-3 rounded-full shadow hover:bg-slate-50 mr-4 focus:ring-2 focus:ring-green-500">
+                                <i data-lucide="arrow-left" class="w-8 h-8"></i>
+                            </button>
+                            <h2 class="text-4xl font-bold text-slate-800">시설 및 장비 예약</h2>
+                        </div>
+                        <div class="flex-1 overflow-y-auto min-h-0 pr-2 pb-4">
+                            <div class="flex flex-col gap-4">
+                                ${listHtml}
+                                <div class="mt-4 bg-blue-900 rounded-2xl p-6 text-white flex items-center justify-between shrink-0">
+                                    <div>
+                                        <h3 class="text-xl font-bold mb-1">이용 안내</h3>
+                                        <p class="text-blue-200">시설 예약은 당일 예약이 불가능할 수 있습니다. 최소 1일 전 예약해주세요.</p>
+                                    </div>
+                                    <i data-lucide="info" class="w-8 h-8 text-blue-300"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Re-initialize icons
+            lucide.createIcons();
+        }
+
+        // --- Modal Logic ---
+        function showProfModal(profId) {
+            const prof = PROFESSORS.find(p => p.id === profId);
+            if (!prof) return;
+
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            const modalContent = document.getElementById('modal-content');
+
+            const mailBody = `교수님, 학과 사무실 키오스크에서 연락드립니다.`;
+            const mailLink = `mailto:${prof.email}?subject=[학생호출] 상담 요청드립니다&body=${mailBody}`;
+
+            modalContent.innerHTML = `
+                <div class="flex justify-between items-start mb-8">
+                    <div>
+                        <h3 class="text-4xl font-bold text-slate-800 mb-2">${prof.name}</h3>
+                        <p class="text-xl text-slate-500">${prof.major} / ${prof.position}</p>
+                    </div>
+                    ${getStatusBadge(prof.status)}
+                </div>
+
+                <div class="grid grid-cols-2 gap-8 mb-8">
+                    <div class="space-y-6">
+                        <div class="bg-slate-50 p-4 rounded-xl">
+                            <p class="text-slate-500 mb-1 text-sm">현재 위치</p>
+                            <p class="text-xl font-semibold flex items-center text-slate-800">
+                                <i data-lucide="map-pin" class="w-5 h-5 mr-2 text-blue-500"></i> ${prof.location}
+                            </p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl">
+                            <p class="text-slate-500 mb-1 text-sm">다음 일정</p>
+                            <p class="text-xl font-semibold flex items-center text-slate-800">
+                                <i data-lucide="clock" class="w-5 h-5 mr-2 text-blue-500"></i> ${prof.nextClass}
+                            </p>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                            <p class="text-blue-800 font-medium mb-2 flex items-center">
+                                <i data-lucide="info" class="w-4 h-4 mr-2"></i> 안내
+                            </p>
+                            <p class="text-sm text-blue-700">
+                                긴급한 용무가 있으시면 우측 QR코드를 스캔하여 이메일을 작성해주세요.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center justify-center bg-white p-4 rounded-2xl border-2 border-slate-100">
+                        <p class="mb-4 font-bold text-slate-800">호출 / 쪽지 보내기</p>
+                        <img src="${getQRUrl(mailLink)}" alt="QR Code" class="w-48 h-48 mb-2">
+                        <p class="text-sm text-slate-400">스마트폰으로 스캔하세요</p>
+                    </div>
+                </div>
+
+                <button onclick="closeModal()" class="w-full bg-slate-800 text-white py-4 rounded-xl text-xl font-bold hover:bg-slate-900 transition-colors">
+                    닫기
+                </button>
+            `;
+
+            modalBackdrop.classList.remove('hidden');
+            modalBackdrop.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            modalBackdrop.classList.add('hidden');
+            modalBackdrop.classList.remove('flex');
+        }
+
+        // --- Init ---
+        render();
+
+    </script>
+</body>
+
+</html>
